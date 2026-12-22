@@ -2,6 +2,8 @@
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
+**▶ [Play online](https://wangzhongliang.github.io/pokemino/)**
+
 Squishy Pokémon, packed onto a mat like puzzle pieces — but every one of them is picky
 about where it sits: the grumpy one can't stand rowdy neighbors, the cold-sensitive one
 insists on the edge, the clingy one refuses to be two cells away from a friend…
