@@ -172,6 +172,8 @@ main{flex:1; display:flex; min-height:0}
 .result .stars span:nth-child(2){animation-delay:.18s} .result .stars span:nth-child(3){animation-delay:.36s}
 @keyframes pop{from{transform:scale(.3); opacity:0}to{transform:none; opacity:1}}
 .rrow{display:flex; justify-content:space-between; padding:7px 4px; border-bottom:1px dashed var(--line); font-size:13px; color:var(--ink2)}
+.shareprev img{display:block; margin:0 auto; width:auto; max-width:100%; max-height:60vh; border-radius:14px; box-shadow:0 8px 24px rgba(80,45,25,.18)}
+.shareprev .rowbtns{justify-content:center}
 .rrow b{color:var(--ink); font-variant-numeric:tabular-nums} .rrow b.big{font-size:22px}
 .result .rowbtns{justify-content:center}
 

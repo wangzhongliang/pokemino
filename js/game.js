@@ -519,6 +519,7 @@ function endGame() {
   save.stars[key] = Math.max(save.stars[key] || 0, stars);
   if (G.level.id && stars > 0) save.unlocked = Math.max(save.unlocked || 1, Math.min(LEVELS.length, G.level.id + 1));
   persist();
+  G.lastResult = { stars, prevBest, rec: G.score > prevBest };
   showResult(stars, prevBest);
 }
 
@@ -1195,11 +1196,230 @@ function showResult(stars, prevBest) {
       <div class="rowbtns">
         <button class="btn" data-act="restart">${T("btnAgain")}</button>
         ${lv.id && stars > 0 && lv.id < LEVELS.length ? `<button class="btn primary" data-act="start" data-level="${lv.id + 1}">${T("btnNextLevel")}</button>` : ""}
+        <button class="btn" data-act="share">${T("btnShare")}</button>
         <button class="btn ghost" data-act="levels">${T("btnLevelsShort")}</button>
       </div>
       <p class="mut">${T("resultMut", G.placed.length ? new Set(G.placed.map(p => p.sp.id)).size : 0, G.seen.size, SPECIES.length)}</p>
     </div>`);
   if (stars) for (let i = 0; i < stars; i++) setTimeout(() => SFX.star(i), 300 + i * 260);
+}
+
+/* =====================================================================
+   结算分享卡：Canvas 生成 1200×630 卡片（OG 卡风格 + 本局数据）。
+   移动端系统分享（Web Share API 带图），桌面端存 PNG / 复制文案。
+   ===================================================================== */
+let _shareUrl = null;
+function shareFile() {
+  const vert = (G._shareOrient === "vert");
+  return new File([G._shareBlob], "pokemino" + (vert ? "_vertical" : "") + ".png", { type: "image/png" });
+}
+function shareStars(stars) { return stars > 0 ? "★".repeat(stars) + "☆".repeat(Math.max(0, 3 - stars)) : ""; }
+function shareMode() { try { return levelName(G.level); } catch (e) { return G.modeName || "Pokémino"; } }
+function shareTextStr(stars) {
+  return T("shareText", shareMode(), fmt(G.score), stars ? " " + shareStars(stars) : "", location.origin + location.pathname);
+}
+/* 卡面只摆积木皮肤玩具（软胶皮肤是程序化绘制、没有位图）：
+   按本局 raw 贡献取前 6 只去重，不足用积木御三家补齐。 */
+function collectShareToys() {
+  const seen = new Map();
+  for (const p of G.placed) if (Blocks.has(p.sp.id) && !seen.has(p.sp.id)) seen.set(p.sp.id, p.raw || 0);
+  const ids = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
+  for (const id of [25, 1, 4, 7, 133, 39]) { if (ids.length >= 6) break; if (Blocks.has(id) && !ids.includes(id)) ids.push(id); }
+  return ids;
+}
+function loadImg(src) {
+  return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+}
+function sRrect(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+
+/* 背景 + 装饰圆（横竖版共用） */
+function shareBg(g, W, H) {
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#fffaf2"); grad.addColorStop(1, "#fcecd4");
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(232,168,56,.10)";
+  const circles = W > H ? [[1120, 60, 150], [80, 560, 120], [640, 620, 90]]
+                         : [[1160, 110, 190], [70, 1580, 160], [640, 1640, 110]];
+  for (const [cx, cy, r] of circles) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); }
+}
+
+/* 绿色地垫 + 格网 + 玩具（slots: [列, 行, 目标尺寸]） */
+function shareMat(g, mx, my, mw, mh, cols, rows, slots, ids, imgs) {
+  const pad = 16;
+  g.fillStyle = "#60a860";
+  sRrect(g, mx, my, mw, mh, 34); g.fill();
+  g.strokeStyle = "#488a48"; g.lineWidth = 4; g.stroke();
+  const cw = (mw - pad * 2) / cols, ch = (mh - pad * 2) / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    g.fillStyle = (r + c) % 2 ? "#7ec87a" : "#74be70";
+    sRrect(g, mx + pad + c * cw + 4, my + pad + r * ch + 4, cw - 8, ch - 8, 16); g.fill();
+  }
+  ids.forEach((id, i) => {
+    const im = imgs[i], sl = slots[i]; if (!im || !sl) return;
+    const ratio = sl[2] / Math.max(im.naturalWidth, im.naturalHeight);
+    const w = im.naturalWidth * ratio, h = im.naturalHeight * ratio;
+    const x = mx + pad + sl[0] * cw + (cw - w) / 2;
+    const y = my + pad + sl[1] * ch + (ch - h) / 2 - 10;
+    g.save();
+    try { g.filter = "blur(6px)"; } catch (e) {}
+    g.fillStyle = "rgba(60,35,20,.30)";
+    g.beginPath(); g.ellipse(x + w / 2, y + h - 6, w * 0.36, 10, 0, 0, 7); g.fill();
+    g.restore();
+    g.filter = "none";
+    g.drawImage(im, x, y, w, h);
+  });
+}
+
+/* 新纪录徽章（贴在模式名右侧），返回绘制完成 */
+function shareRecBadge(g, rec, modeW, x, y, font, cjkFont, txt) {
+  if (!rec) return;
+  const t = T("newRecord").replace(/[^\p{L}\p{N} !·]/gu, "").trim();
+  g.font = font;
+  const tw = g.measureText(t).width;
+  const fpx = parseInt((font.match(/(\d+)px/) || [0, 24])[1], 10);
+  const h = Math.round(fpx * 1.75);
+  g.fillStyle = "rgba(240,169,58,.16)";
+  sRrect(g, x, y, tw + 32, h, h / 2); g.fill();
+  g.strokeStyle = "rgba(240,169,58,.7)"; g.lineWidth = 2; g.stroke();
+  g.fillStyle = "#c07f16"; g.fillText(t, x + 16, y + h * 0.68);
+}
+
+/* 数据徽章条，返回占用宽度；maxW 为可用宽度上限，超出时自动缩字号、仍超出再折行（多语言长文案防溢出） */
+function shareChips(g, x, y, fs, hh, cjkFont, maxW) {
+  const mult = (1 + Math.min(G.maxCombo || 0, 8) * 0.25).toFixed(2);
+  const chips = [fmt(G.placed.length) + " " + T("cardPlaced"), "×" + mult + " " + T("cardCombo"), Math.round((G.bestHarmony || 0) * 100) + "% " + T("cardHarmony")];
+  const measure = f => chips.map(t => { g.font = "700 " + f + "px " + cjkFont; return g.measureText(t).width + f * 1.4; });
+  const rowTotal = (ws, f) => ws.reduce((a, w) => a + w, 0) + f * 0.45 * (ws.length - 1);
+  let size = fs, height = hh;
+  if (maxW && rowTotal(measure(fs), fs) > maxW) {
+    size = fs * 0.85; height = hh * 0.92;
+    if (maxW && rowTotal(measure(size), size) > maxW) { size = fs * 0.74; height = hh * 0.85; }
+  }
+  const ws = measure(size);
+  /* 贪心折行：单行仍放不下才换行 */
+  const rows = []; let row = [], w = 0;
+  ws.forEach((cw, i) => {
+    if (maxW && row.length && w + size * 0.45 + cw > maxW) { rows.push(row); row = []; w = 0; }
+    row.push(i);
+    w += row.length === 1 ? cw : size * 0.45 + cw;
+  });
+  rows.push(row);
+  let cy = y, used = 0;
+  for (const r of rows) {
+    let cx = x;
+    for (const i of r) {
+      const cw = ws[i];
+      g.fillStyle = "rgba(255,255,255,.92)";
+      sRrect(g, cx, cy, cw, height, height / 2); g.fill();
+      g.strokeStyle = "rgba(120,90,70,.18)"; g.lineWidth = 2; g.stroke();
+      g.fillStyle = "#7a6459"; g.fillText(chips[i], cx + size * 0.72, cy + height * 0.67);
+      cx += cw + size * 0.45;
+    }
+    used = Math.max(used, cx - x);
+    cy += height + size * 0.4;
+  }
+  return used;
+}
+
+/* 网址药丸（居中或靠左） */
+function shareUrlPill(g, y, fs, hh, sansFont, center) {
+  const url = "wangzhongliang.github.io/pokemino";
+  g.font = "600 " + fs + "px " + sansFont;
+  const uw = g.measureText(url).width;
+  const px = center ? Math.max(0, (g.canvas.width - uw - fs * 1.7) / 2) : 82;
+  g.fillStyle = "rgba(255,255,255,.92)";
+  sRrect(g, px, y, uw + fs * 1.7, hh, hh / 2); g.fill();
+  g.strokeStyle = "rgba(120,90,70,.18)"; g.stroke();
+  g.fillStyle = "#7a6459"; g.fillText(url, px + fs * 0.85, y + hh * 0.68);
+}
+
+async function drawShareCard(ids, imgs, stars, rec, portrait) {
+  const W = portrait ? 1242 : 1200, H = portrait ? 1660 : 630;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  const SANS = "-apple-system,'Helvetica Neue',Arial,sans-serif";
+  const CJK = "'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
+  const INK = "#3b2c26";
+  shareBg(g, W, H);
+  g.textBaseline = "alphabetic";
+
+  const mode = shareMode();
+  if (portrait) {
+    /* ---- 竖版 3:4（小红书/Story）---- */
+    g.fillStyle = INK;
+    g.font = "700 128px " + SANS;
+    g.fillText("Pokémino", 80, 210);
+    g.font = "600 52px " + CJK;
+    const modeW = g.measureText(mode).width;
+    g.fillText(mode, 84, 306);
+    shareRecBadge(g, rec, modeW, 84 + modeW + 24, 258, "800 30px " + CJK, CJK);
+    if (stars > 0) {
+      g.font = "600 70px " + SANS;
+      const sOn = "★".repeat(stars), sOff = "☆".repeat(3 - stars);
+      g.fillStyle = "#f0a93a"; g.fillText(sOn, 84, 408);
+      g.fillStyle = "#dcccb8"; g.fillText(sOff, 84 + g.measureText(sOn).width + 6, 408);
+    }
+    g.font = "900 230px " + SANS; g.fillStyle = INK;
+    g.fillText(fmt(G.score), 74, 660);
+    shareChips(g, 84, 726, 30, 58, CJK, 1074);
+    shareMat(g, 80, 856, 1082, 640, 4, 3,
+      [[0, 0, 270], [2, 0, 280], [1, 1, 250], [3, 1, 260], [0, 2, 235], [2, 2, 245]], ids, imgs);
+    shareUrlPill(g, 1546, 28, 50, SANS, true);
+  } else {
+    /* ---- 横版 1200×630（OG 卡同款）---- */
+    g.fillStyle = INK;
+    g.font = "700 92px " + SANS;
+    g.fillText("Pokémino", 78, 190);
+    g.font = "600 38px " + CJK;
+    const modeW = g.measureText(mode).width;
+    g.fillText(mode, 82, 250);
+    shareRecBadge(g, rec, modeW, 82 + modeW + 20, 216, "800 24px " + CJK, CJK);
+    if (stars > 0) {
+      g.font = "600 52px " + SANS;
+      const sOn = "★".repeat(stars), sOff = "☆".repeat(3 - stars);
+      g.fillStyle = "#f0a93a"; g.fillText(sOn, 82, 326);
+      g.fillStyle = "#dcccb8"; g.fillText(sOff, 82 + g.measureText(sOn).width + 4, 326);
+    }
+    /* 分数防重叠：极端大分数时自动缩字号（横版右侧是绿地垫，可用宽 542px） */
+    let sfs = 138;
+    g.font = "900 " + sfs + "px " + SANS;
+    while (sfs > 84 && g.measureText(fmt(G.score)).width > 530) { sfs -= 6; g.font = "900 " + sfs + "px " + SANS; }
+    g.fillStyle = INK;
+    g.fillText(fmt(G.score), 78, 478);
+    shareChips(g, 82, 510, 25, 48, CJK, 514);
+    shareUrlPill(g, 576, 24, 40, SANS, false);
+    shareMat(g, 620, 84, 512, 462, 5, 4,
+      [[0, 0, 190], [1, 1, 170], [2, 0, 175], [3, 1, 165], [1, 2, 150], [3, 2, 160]], ids, imgs);
+  }
+  return c;
+}
+
+async function openSharePreview() {
+  const last = G.lastResult || { stars: 0, prevBest: 0, rec: false };
+  const ids = collectShareToys();
+  const imgs = await Promise.all(ids.map(id => loadImg("assets/blocks/" + id + "_" + BY_ID[id].en + ".webp")));
+  /* 方向完全由当前屏幕宽高比决定：竖屏 → 竖版 3:4，横屏 → 横版 OG 卡 */
+  const portrait = window.innerHeight > window.innerWidth;
+  const canvas = await drawShareCard(ids, imgs, last.stars, last.rec, portrait);
+  const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+  if (!blob) return;
+  if (_shareUrl) URL.revokeObjectURL(_shareUrl);
+  _shareUrl = URL.createObjectURL(blob);
+  G._shareBlob = blob;
+  G._shareOrient = portrait ? "vert" : "land";
+  let canSys = false;
+  try { canSys = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [shareFile()] })); } catch (e) {}
+  openModal(T("shareTitle"), `
+    <div class="shareprev">
+      <img src="${_shareUrl}" alt="Pokémino result card" />
+      <div class="rowbtns">
+        ${canSys ? `<button class="btn primary" data-act="shareGo">${T("btnShareSys")}</button>` : ""}
+        <button class="btn" data-act="shareSave">${T("btnShareSave")}</button>
+        <button class="btn ghost" data-act="shareCopy">${T("btnShareCopy")}</button>
+        <button class="btn ghost" data-act="shareBack">${T("btnBack")}</button>
+      </div>
+      <p class="mut">${T("shareHint")}</p>
+    </div>`);
 }
 
 function showIntro() {
@@ -1384,6 +1604,11 @@ document.addEventListener("click", e => {
   else if (act === "full") toggleFullscreen();
   else if (act === "cry") SFX.cry(BY_ID[+el.dataset.id]);
   else if (act === "dexdetail") showDexDetail(+el.dataset.id);
+  else if (act === "share") openSharePreview();
+  else if (act === "shareGo") { try { navigator.share({ files: [shareFile()], text: shareTextStr((G.lastResult || {}).stars || 0) }).catch(() => {}); } catch (e) {} }
+  else if (act === "shareSave") { const a = document.createElement("a"); a.href = _shareUrl; a.download = "pokemino_" + G.score + (G._shareOrient === "vert" ? "_vertical" : "") + ".png"; document.body.appendChild(a); a.click(); a.remove(); toast(T("toastSaved")); }
+  else if (act === "shareCopy") { const txt = shareTextStr((G.lastResult || {}).stars || 0); if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(() => toast(T("toastCopied")), () => {}); } else { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); toast(T("toastCopied")); } catch (e) {} ta.remove(); } }
+  else if (act === "shareBack") showResult((G.lastResult || {}).stars || 0, (G.lastResult || {}).prevBest || 0);
 });
 
 /* =====================================================================
