@@ -99,7 +99,7 @@ const SPECIES = [
   { id: 152, cn: "菊草叶",   en: "Chikorita",  types: ["grass"],          temp: ["calm"],       shape: "S4",   c1: "#7ac74c", c2: "#a8e0a0", cry: [540, "sine", 3] },
   { id: 155, cn: "火球鼠",   en: "Cyndaquil",  types: ["fire"],           temp: ["sleepy"],     shape: "S4",   c1: "#d8a878", c2: "#f0a030", cry: [480, "triangle", 2] },
   { id: 158, cn: "小锯鳄",   en: "Totodile",   types: ["water"],          temp: ["brawler"],    shape: "L4",   c1: "#4aa0e0", c2: "#f0e0a0", cry: [420, "square", 2] },
-  { id: 165, cn: "猫头夜鹰", en: "Noctowl",    types: ["flying", "normal"],temp: ["aloof"],     shape: "T4",   c1: "#c8a86a", c2: "#f0e8d0", cry: [380, "triangle", 2] },
+  { id: 164, cn: "猫头夜鹰", en: "Noctowl",    types: ["flying", "normal"],temp: ["aloof"],     shape: "T4",   c1: "#c8a86a", c2: "#f0e8d0", cry: [380, "triangle", 2] },
   { id: 172, cn: "皮丘",     en: "Pichu",      types: ["electric"],       temp: ["timid"],      shape: "T4",   c1: "#f7e04a", c2: "#a8763a", cry: [860, "square", 2] },
   { id: 173, cn: "皮宝宝",   en: "Cleffa",     types: ["fairy"],          temp: ["sleepy"],     shape: "sq",   c1: "#f7d0e0", c2: "#f9eef5", cry: [940, "sine", 3] },
   { id: 183, cn: "玛力露",   en: "Marill",     types: ["water"],          temp: ["calm","neat"], shape: "sq",   c1: "#4aa8e0", c2: "#f0f4f8", cry: [720, "sine", 3] },
@@ -160,7 +160,7 @@ const BLOCK_ART = {
   74: "L4",
   125: "T4",
   126: "T4",
-  165: "T4",
+  164: "T4",
   172: "T4",
   187: "T4",
   200: "T4",
@@ -228,7 +228,12 @@ const BLOCK_ANIM = {
   104: { name: "104_Cubone", cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },
   137: { name: "137_Porygon", cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },
   152: { name: "152_Chikorita", cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },
-  155: { name: "155_Cyndaquil", cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },
+  155: { name: "155_Cyndaquil", cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },  187: { name: "187_Hoppip",     cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },
+  164: { name: "164_Noctowl",    cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },
+  185: { name: "185_Sudowoodo",  cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },
+  66:  { name: "66_Machop",     cols: 6, rows: 6, frames: 36, fps: 8, fw: 288, fh: 192 },
+  147: { name: "147_Dratini",  cols: 6, rows: 6, frames: 36, fps: 8, fw: 96,  fh: 384 },
+
 };
 
 /* ---------- 地垫主题 ---------- */
