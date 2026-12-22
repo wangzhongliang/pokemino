@@ -1,0 +1,10 @@
+{
+ "sheet": "blocks_anim/130_Gyarados.png",
+ "cols": 6,
+ "rows": 6,
+ "frames": 36,
+ "fps": 8.0,
+ "fw": 96,
+ "fh": 384,
+ "keyColor": "#FF00FF"
+}

@@ -1,0 +1,10 @@
+{
+ "sheet": "blocks_anim/4_Charmander.png",
+ "cols": 6,
+ "rows": 6,
+ "frames": 36,
+ "fps": 8.0,
+ "fw": 192,
+ "fh": 288,
+ "keyColor": "#FF00FF"
+}

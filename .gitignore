@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+
+# 依赖/日志
+node_modules/
+*.log
+
+# 开发与生产中间产物（与部署无关）：
+#   .playwright-cli/      Playwright 自动化日志与截图
+#   assets/style_test/    积木皮肤生成的全部中间轮次（~3.4G）
+#   assets/sprites_raw/   精灵图原始素材
+#   assets/sq_sheet.png   早期试验图，已无引用
+#   reference/            参考视频
+#   tools/                皮肤生成/IoU 质检的 Python 工具链
+#   docs/                 开发计划与旧版笔记
+#   AGENTS.md             AI agent 工作手册
+.playwright-cli/
+assets/style_test/
+assets/sprites_raw/
+assets/sq_sheet.png
+reference/
+tools/
+docs/
+AGENTS.md
+
+# 积木原图 PNG：仓库只收 WebP（2026-12-22 全量转换，代码已切 .webp 引用）。
+# PNG 原图保留在磁盘当备份、不进仓库；注意 PNG 不在 git 里，删除后无法用 git 找回。
+# 新增积木图后先跑 tools/to_webp.py 补转 WebP 再接入。
+assets/blocks/*.png
+assets/blocks_anim/*.png

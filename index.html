@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Pokémino · 宝可梦拼拼乐</title>
+<meta name="description" content="把软乎乎的宝可梦像拼图一样塞进地垫——属性合拍加分，相克扣分，连成一片触发属性共鸣。" />
+<link rel="icon" href="assets/blocks/25_Pikachu.webp" />
+<link rel="stylesheet" href="styles.css?v=8" />
+</head>
+<body>
+<div class="room" aria-hidden="true">
+  <div class="floor"></div>
+  <div class="sunbeam a"></div>
+  <div class="sunbeam b"></div>
+  <div class="dust"></div>
+  <div class="prop shelf"></div>
+  <div class="prop plant"></div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="poke"></span>
+    <div><b>Pokémino</b><small>宝可梦拼拼乐</small></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><label data-i18n="hudScore">得分</label><div class="v score" id="hudScore">0</div></div>
+    <div class="stat">
+      <label data-i18n="hudHarmony">和谐度</label>
+      <div class="bar"><i id="hudHarmonyBar" style="width:100%"></i></div>
+      <div class="v small" id="hudHarmony">100%</div>
+    </div>
+    <div class="stat opt"><label data-i18n="hudMult">倍率</label><div class="v combo" id="hudCombo">×1.00</div><small id="hudComboN">无连击</small></div>
+    <div class="stat opt"><label data-i18n="hudPlacedLabel">已放下</label><div class="v small" id="hudPlaced">0 只</div></div>
+  </div>
+
+  <div class="tools">
+    <button class="btn tiny" id="btnUndo" data-act="undo">↩︎<span class="lbl" data-i18n="btnUndo"> 撤销</span> <b>3</b></button>
+    <button class="btn tiny ghost" data-act="levels">🗺️<span class="lbl" data-i18n="btnLevels"> 关卡</span></button>
+    <button class="btn tiny ghost" data-act="dex">📖<span class="lbl" data-i18n="btnDex"> 图鉴</span></button>
+    <button class="btn tiny ghost" data-act="help">❓<span class="lbl" data-i18n="btnHelp"> 规则</span></button>
+    <button class="btn tiny ghost" id="btnFull" data-act="full" data-i18n-title="titleFull" title="全屏"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+    <button class="btn tiny ghost" id="btnMusic" data-act="music" data-i18n-title="titleMusic" title="背景音乐">🎵</button>
+    <button class="btn tiny ghost" id="btnMute" data-act="mute" data-i18n-title="titleMute" title="静音">🔊</button>
+    <button class="btn tiny ghost" id="btnLang" data-act="lang" data-i18n-title="titleLang" title="语言">🌐 <span id="langCode">EN</span></button>
+  </div>
+</header>
+
+<main>
+  <section id="stage">
+    <canvas id="scene"></canvas>
+    <div id="touchBar">
+      <button class="btn ghost" data-act="flip" type="button">🔃 翻转</button>
+      <button class="btn" data-act="rotate" type="button">🔄 旋转</button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card levelCard">
+      <div class="lcTop"><span id="hudMode">第 1 关</span><span id="hudBest">最佳 0</span></div>
+      <h3 id="hudLevelName">真新镇草坪</h3>
+      <div class="target" id="hudTarget"></div>
+      <div class="mod" id="hudField" style="display:none"></div>
+      <div class="mod" id="hudMod"></div>
+    </div>
+
+    <div class="card inspector">
+      <div id="insEmpty" class="insEmpty">
+        <div class="ghostIcon">❔</div>
+        <p data-i18n-html="insEmpty">把鼠标放到上方的宝可梦上<br />或点一只地垫上的宝可梦<br /><span>看看它和谁合拍、和谁相克</span></p>
+      </div>
+      <div id="insBody" style="display:none">
+        <div class="insHead">
+          <img id="insImg" alt="" width="72" height="72" />
+          <div>
+            <div class="insName" id="insName">皮卡丘</div>
+            <div class="insEn" id="insEn"></div>
+            <div class="chips" id="insTypes"></div>
+          </div>
+        </div>
+        <div class="insMood" id="insMood"></div>
+        <h4 data-i18n="insNeighbors">邻居算分</h4>
+        <ul class="demands" id="insDemands"></ul>
+        <div class="relWrap">
+          <div><h4 data-i18n="insFriendly">合拍属性</h4><div id="insFriends"></div></div>
+          <div><h4 data-i18n="insFoes">天敌属性</h4><div id="insFoes"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card tips">
+      <h4 data-i18n="tipsTitle">操作</h4>
+      <ul>
+        <li data-i18n-html="tipsL1"><kbd>拖动</kbd> 上方宝可梦到地垫</li>
+        <li data-i18n-html="tipsL2"><kbd>R</kbd> 旋转 · <kbd>F</kbd> 翻转 · <kbd>右键</kbd> 旋转</li>
+        <li data-i18n-html="tipsL3"><kbd>U</kbd> 撤销 · <kbd>M</kbd> 静音 · <kbd>空格</kbd> 重开</li>
+        <li data-i18n-html="tipsL4"><kbd>H</kbd> 规则 · <kbd>L</kbd> 关卡 · <kbd>D</kbd> 图鉴</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<div id="modal"><div id="modalCard"><header><h3 id="mTitle"></h3><button class="btn tiny ghost" data-act="close">✕</button></header><div id="mBody"></div></div></div>
+<div id="toast"></div>
+
+<script src="js/data.js?v=9"></script>
+<script src="js/i18n.js?v=9"></script>
+<script src="js/audio.js?v=9"></script>
+<script src="js/game.js?v=9"></script>
+</body>
+</html>

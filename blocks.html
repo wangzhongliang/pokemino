@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>积木工坊 · Pokémino</title>
+<style>
+  :root{--ink:#4a3a30;--line:rgba(90,70,55,.16);--bg:#f6f1e9}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  header{padding:26px 22px 10px;max-width:1180px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:26px;letter-spacing:.5px}
+  .sub{margin:0;color:#8b7666;font-size:13.5px}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 4px}
+  .bar button{font:inherit;font-size:13px;font-weight:700;padding:7px 13px;border-radius:11px;cursor:pointer;
+    border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .bar button.on{background:linear-gradient(135deg,#ffc46a,#ff8f5a);border-color:transparent;color:#3a2110}
+  .bar a{text-decoration:none;font-size:13px;font-weight:700;padding:7px 13px;border-radius:11px;
+    border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .grid{display:flex;flex-wrap:wrap;gap:16px;padding:16px 22px 40px;max-width:1180px;margin:0 auto}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:10px 12px 12px;
+    box-shadow:0 6px 18px rgba(90,70,55,.07);text-align:center}
+  .card h3{margin:2px 0 0;font-size:14px}
+  .card p{margin:0;font-size:11.5px;color:#9b8878}
+  canvas{display:block;margin:0 auto}
+  .warn{margin-top:6px;font-size:11.5px;color:#c05a3a;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧱 积木工坊</h1>
+  <p class="sub">每只宝可梦本身就是一块 polyomino 玩具：粉色线是要塞进去的格子，黄圈是头格。缩放规则和游戏里完全一致（contain 后再溢出至多 32%，其余裁掉）。</p>
+  <div class="bar">
+    <button data-m="cell" class="on">每格 56px</button>
+    <button data-m="cell2">每格 84px</button>
+    <button data-m="guide">显示格子</button>
+    <button data-m="ghost">叠加原图</button>
+    <a href="index.html">← 回到游戏</a>
+  </div>
+</header>
+<div class="grid" id="grid"></div>
+<script src="js/data.js"></script>
+<script>
+const BLOCKS = [[92,"鬼斯"],[100,"霹雳电球"],[69,"喇叭芽"],[113,"吉利蛋"],[25,"皮卡丘"],
+[147,"迷你龙"],[129,"鲤鱼王"],[131,"拉普拉斯"],[133,"伊布"],[158,"小锯鳄"],[218,"熔岩虫"],[1,"妙蛙种子"],[7,"杰尼龟"],[152,"菊草叶"],[202,"果然翁"],
+[4,"小火龙"],[58,"卡蒂狗"],[77,"小火马"],[185,"树才怪"],[114,"蔓藤怪"],[183,"玛力露"],[220,"小山猪"],
+[130,"暴鲤龙"],[206,"土龙弟弟"],[143,"卡比兽"],[95,"大岩蛇"],[116,"墨海马"],[249,"洛奇亚"],[35,"皮皮"],[39,"胖丁"],[79,"呆呆兽"],
+[132,"百变怪"],[173,"皮宝宝"],[195,"沼王"],[211,"千针鱼"],[198,"黑暗鸦"],[66,"腕力"],[74,"小拳石"],[125,"电击兽"],[126,"鸭嘴火兽"],[165,"猫头夜鹰"],[172,"皮丘"],[187,"毽子草"],[200,"梦妖"],[212,"巨钳螳螂"],[250,"凤王"],[54,"可达鸭"],[104,"卡拉卡拉"],[155,"火球鼠"],[194,"乌波"],[137,"多边兽"]];
+let cell = 56, guide = false, ghost = false;
+
+function blobPath(c, x0, y0, cs, r) {          // 与游戏同款：把格子并成一颗软糖
+  const P = [];
+  for (const [gx, gy] of c) for (const [dx, dy] of [[0,0],[1,0],[1,1],[0,1]]) P.push({x:x0+(gx+dx)*cs, y:y0+(gy+dy)*cs});
+  const path = new Path2D(), n = P.length;
+  for (let i = 0; i < n; i++) {
+    const p = P[i], a = P[(i-1+n)%n], b = P[(i+1)%n];
+    let x1=p.x-a.x, y1=p.y-a.y, x2=b.x-p.x, y2=b.y-p.y;
+    const L1=Math.hypot(x1,y1)||1, L2=Math.hypot(x2,y2)||1, rr=Math.min(r,L1/2,L2/2);
+    const ax=p.x-x1/L1*rr, ay=p.y-y1/L2*rr, bx=p.x+x2/L2*rr, by=p.y+y2/L2*rr;
+    i?path.lineTo(ax,ay):path.moveTo(ax,ay); path.quadraticCurveTo(p.x,p.y,bx,by);
+  }
+  path.closePath(); return path;
+}
+function make(sp) {
+  const cells = SHAPES[sp.shape];
+  const bw = Math.max(...cells.map(c=>c[0]))+1, bh = Math.max(...cells.map(c=>c[1]))+1;
+  const W = bw*cell, H = bh*cell, pad = 10;
+  const cv = document.createElement("canvas");
+  cv.width = W+pad*2; cv.height = H+pad*2;
+  const g = cv.getContext("2d"), ox = pad, oy = pad;
+  g.fillStyle = "#fff"; g.fillRect(0,0,cv.width,cv.height);
+  const img = new Image();
+  const draw = () => {
+    g.clearRect(0,0,cv.width,cv.height);
+    if (guide) {
+      g.strokeStyle="#e8285a"; g.lineWidth=2;
+      for(const [x,y] of cells) g.strokeRect(ox+x*cell, oy+y*cell, cell, cell);
+      g.strokeStyle="#f5c400"; g.lineWidth=3;
+      g.beginPath(); g.arc(ox+cells[0][0]*cell+cell*.5, oy+cells[0][1]*cell+cell*.5, cell*.16, 0, 7); g.stroke();
+    }
+    if (img.complete && img.naturalWidth) {
+      // 与游戏一致：宝可梦本体完整放进本格区域，不裁切、不描边、不画格缝（guide 才显示格子）
+      const iw=img.naturalWidth, ih=img.naturalHeight;
+      const s=Math.min(W/iw,H/ih);
+      const dw=iw*s, dh=ih*s;
+      if (ghost) { g.globalAlpha=.35; }
+      g.drawImage(img, ox+(W-dw)/2, oy+(H-dh)/2, dw, dh);
+      g.globalAlpha=1;
+    }
+  };
+  img.onload = draw; img.onerror = () => { cv.dataset.bad = "1"; draw(); };
+  img.src = `assets/blocks/${sp.id}_${sp.en}.webp`;
+  const card = document.createElement("div");
+  card.className = "card";
+  const h = document.createElement("h3"); h.textContent = `${sp.cn} · ${sp.shape}`;
+  const p = document.createElement("p");
+  const okArt = BLOCK_ART[sp.id] === sp.shape;
+  p.textContent = `#${String(sp.id).padStart(3,"0")} ${sp.en} · ${cells.length} 格 ${bw}×${bh}` +
+    (okArt ? " · ✓ 轮廓吻合" : ` · ⚠ 旧图是 ${BLOCK_ART[sp.id] || "无"}，待重画`);
+  if (!okArt) p.style.color = "#b5462f";
+  card.append(cv, h, p);
+  return card;
+}
+function render() {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  let missing = 0;
+  for (const [id] of BLOCKS) {
+    const sp = SPECIES.find(s => s.id === id);
+    if (!sp) continue;
+    const c = make(sp);
+    if (c.querySelector("canvas").dataset.bad) { missing++; const w=document.createElement("div"); w.className="warn"; w.textContent="缺图"; c.append(w); }
+    grid.append(c);
+  }
+  console.log("积木工坊渲染:", BLOCKS.length, "缺图", missing);
+}
+document.querySelector(".bar").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const m = b.dataset.m;
+  if (m === "cell") cell = 56; if (m === "cell2") cell = 84;
+  if (m === "guide") guide = !guide; if (m === "ghost") ghost = !ghost;
+  document.querySelectorAll(".bar button").forEach(x => {
+    if (x.dataset.m === "guide") x.classList.toggle("on", guide);
+    else if (x.dataset.m === "ghost") x.classList.toggle("on", ghost);
+    else x.classList.toggle("on", x === b);
+  });
+  render();
+});
+render();
+</script>
+</body>
+</html>
