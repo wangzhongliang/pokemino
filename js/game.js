@@ -1284,21 +1284,41 @@ function shareRecBadge(g, rec, modeW, x, y, font, cjkFont, txt) {
   g.fillStyle = "#c07f16"; g.fillText(t, x + 16, y + h * 0.68);
 }
 
-/* 数据徽章条，返回占用宽度 */
-function shareChips(g, x, y, fs, hh, cjkFont) {
+/* 数据徽章条，返回占用宽度；maxW 为可用宽度上限，超出时自动缩字号、仍超出再折行（多语言长文案防溢出） */
+function shareChips(g, x, y, fs, hh, cjkFont, maxW) {
   const mult = (1 + Math.min(G.maxCombo || 0, 8) * 0.25).toFixed(2);
   const chips = [fmt(G.placed.length) + " " + T("cardPlaced"), "×" + mult + " " + T("cardCombo"), Math.round((G.bestHarmony || 0) * 100) + "% " + T("cardHarmony")];
-  g.font = "700 " + fs + "px " + cjkFont;
-  let cx = x;
-  for (const txt of chips) {
-    const w = g.measureText(txt).width + fs * 1.4;
-    g.fillStyle = "rgba(255,255,255,.92)";
-    sRrect(g, cx, y, w, hh, hh / 2); g.fill();
-    g.strokeStyle = "rgba(120,90,70,.18)"; g.lineWidth = 2; g.stroke();
-    g.fillStyle = "#7a6459"; g.fillText(txt, cx + fs * 0.72, y + hh * 0.67);
-    cx += w + fs * 0.45;
+  const measure = f => chips.map(t => { g.font = "700 " + f + "px " + cjkFont; return g.measureText(t).width + f * 1.4; });
+  const rowTotal = (ws, f) => ws.reduce((a, w) => a + w, 0) + f * 0.45 * (ws.length - 1);
+  let size = fs, height = hh;
+  if (maxW && rowTotal(measure(fs), fs) > maxW) {
+    size = fs * 0.85; height = hh * 0.92;
+    if (maxW && rowTotal(measure(size), size) > maxW) { size = fs * 0.74; height = hh * 0.85; }
   }
-  return cx - x;
+  const ws = measure(size);
+  /* 贪心折行：单行仍放不下才换行 */
+  const rows = []; let row = [], w = 0;
+  ws.forEach((cw, i) => {
+    if (maxW && row.length && w + size * 0.45 + cw > maxW) { rows.push(row); row = []; w = 0; }
+    row.push(i);
+    w += row.length === 1 ? cw : size * 0.45 + cw;
+  });
+  rows.push(row);
+  let cy = y, used = 0;
+  for (const r of rows) {
+    let cx = x;
+    for (const i of r) {
+      const cw = ws[i];
+      g.fillStyle = "rgba(255,255,255,.92)";
+      sRrect(g, cx, cy, cw, height, height / 2); g.fill();
+      g.strokeStyle = "rgba(120,90,70,.18)"; g.lineWidth = 2; g.stroke();
+      g.fillStyle = "#7a6459"; g.fillText(chips[i], cx + size * 0.72, cy + height * 0.67);
+      cx += cw + size * 0.45;
+    }
+    used = Math.max(used, cx - x);
+    cy += height + size * 0.4;
+  }
+  return used;
 }
 
 /* 网址药丸（居中或靠左） */
@@ -1341,7 +1361,7 @@ async function drawShareCard(ids, imgs, stars, rec, portrait) {
     }
     g.font = "900 230px " + SANS; g.fillStyle = INK;
     g.fillText(fmt(G.score), 74, 660);
-    shareChips(g, 84, 726, 30, 58, CJK);
+    shareChips(g, 84, 726, 30, 58, CJK, 1074);
     shareMat(g, 80, 856, 1082, 640, 4, 3,
       [[0, 0, 270], [2, 0, 280], [1, 1, 250], [3, 1, 260], [0, 2, 235], [2, 2, 245]], ids, imgs);
     shareUrlPill(g, 1546, 28, 50, SANS, true);
@@ -1360,9 +1380,13 @@ async function drawShareCard(ids, imgs, stars, rec, portrait) {
       g.fillStyle = "#f0a93a"; g.fillText(sOn, 82, 326);
       g.fillStyle = "#dcccb8"; g.fillText(sOff, 82 + g.measureText(sOn).width + 4, 326);
     }
-    g.font = "900 138px " + SANS; g.fillStyle = INK;
+    /* 分数防重叠：极端大分数时自动缩字号（横版右侧是绿地垫，可用宽 542px） */
+    let sfs = 138;
+    g.font = "900 " + sfs + "px " + SANS;
+    while (sfs > 84 && g.measureText(fmt(G.score)).width > 530) { sfs -= 6; g.font = "900 " + sfs + "px " + SANS; }
+    g.fillStyle = INK;
     g.fillText(fmt(G.score), 78, 478);
-    shareChips(g, 82, 510, 25, 48, CJK);
+    shareChips(g, 82, 510, 25, 48, CJK, 514);
     shareUrlPill(g, 576, 24, 40, SANS, false);
     shareMat(g, 620, 84, 512, 462, 5, 4,
       [[0, 0, 190], [1, 1, 170], [2, 0, 175], [3, 1, 165], [1, 2, 150], [3, 2, 160]], ids, imgs);
