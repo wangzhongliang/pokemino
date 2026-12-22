@@ -1390,7 +1390,8 @@ async function openSharePreview() {
   const blobs = await Promise.all([land, vert].map(cv => new Promise(r => cv.toBlob(r, "image/png"))));
   if (!blobs[0] || !blobs[1]) return;
   G._shareCards = { land: blobs[0], vert: blobs[1] };
-  G._shareOrient = window.innerWidth < window.innerHeight ? "vert" : "land";
+  const coarse = window.matchMedia && window.matchMedia("(hover:none) and (pointer:coarse)").matches;
+  G._shareOrient = (coarse || window.innerWidth < window.innerHeight) ? "vert" : "land";
   setShareOrient(G._shareOrient);
   let canSys = false;
   try { canSys = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [shareFile()] })); } catch (e) {}
