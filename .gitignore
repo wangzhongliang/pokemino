@@ -28,3 +28,7 @@ AGENTS.md
 # 新增积木图后先跑 tools/to_webp.py 补转 WebP 再接入。
 assets/blocks/*.png
 assets/blocks_anim/*.png
+
+# 社交媒体分享素材包（宣传封面/实机截图/视频/文案，本地留存不分发）：
+#   social/  封面模板 cover.html、record_video.js 录制脚本、成图与视频
+social/
