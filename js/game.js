@@ -1625,11 +1625,20 @@ document.addEventListener("click", e => {
    主循环
    ===================================================================== */
 let lastTs = 0;
+/* 诊断参数（真机排查闪烁用）：?fx=0 隐藏房间背景 / ?loop=0 画布只画一帧 / ?fade=0 关掉弹窗过渡 */
+const DBG = (() => {
+  const q = new URLSearchParams(location.search);
+  return { fx: q.get("fx") === "0", loop: q.get("loop") === "0", fade: q.get("fade") === "0", drawn: false };
+})();
 function frame(ts) {
   const dt = clamp((ts - lastTs) / 1000 || 0.016, 0.001, 0.05); lastTs = ts;
   G.t = ts / 1000;
   stepPhysics(dt);
-  draw();
+  /* 弹窗打开时画布完全停绘：弹窗背后没有逐帧更新的图层，
+     真机合成器升/降级弹窗图层时就不会和 canvas 抢栅格化（安卓闪帧主因）。
+     rAF 与 G.t 照常推进，关闭弹窗后恢复无时间跳变。 */
+  if (DBG.loop) { if (!DBG.drawn) { draw(); DBG.drawn = true; } }
+  else if (!document.body.classList.contains("modal-open")) draw();
   requestAnimationFrame(frame);
 }
 function draw() {
@@ -1657,6 +1666,8 @@ function draw() {
 function syncLangBtn() { const el = $("#langCode"); if (el) el.textContent = I18N.LABEL[I18N.lang]; }
 function boot() {
   loadSave();
+  if (DBG.fx) document.body.classList.add("no-fx");
+  if (DBG.fade) document.body.classList.add("no-fade");
   I18N.applyStatic(); syncLangBtn();
   I18N.onChange(() => {
     I18N.applyStatic(); syncLangBtn(); syncHUD();

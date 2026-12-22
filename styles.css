@@ -129,6 +129,9 @@ main{flex:1; display:flex; min-height:0}
 /* ---------- 弹窗 ---------- */
 /* 弹窗打开时冻结背景动画，消除开/关瞬间的重绘闪烁并省电 */
 body.modal-open .sunbeam,body.modal-open .dust{animation-play-state:paused}
+/* 真机排查用诊断开关（URL 参数 ?fx=0 / ?fade=0 触发） */
+body.no-fx .room{display:none}
+body.no-fade #modal,body.no-fade #modalCard{transition:none!important}
 #modal{position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:18px;
   background:rgba(60,35,22,.42); opacity:0; visibility:hidden; pointer-events:none;
   transition:opacity .22s, visibility 0s linear .22s}
