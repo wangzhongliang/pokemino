@@ -1097,12 +1097,10 @@ function openModal(title, body) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (seq === modalShowSeq) m.classList.add("show");
   }));
-  document.body.classList.add("modal-open"); // 暂停背景动画，避免开/关弹窗时背景闪烁
 }
 function closeModal() {
   modalShowSeq++; // 取消尚未执行的入场（防止 open→close 竞态下弹窗延迟出现）
   const m = $("#modal"); if (m) m.classList.remove("show");
-  document.body.classList.remove("modal-open");
   G.modalKind = null;
 }
 /* 语言切换后重绘当前弹窗 */
@@ -1598,7 +1596,6 @@ const FS_ICON_EXIT = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none
 document.addEventListener("fullscreenchange", () => {
   const b = $("#btnFull");
   if (b) { b.innerHTML = document.fullscreenElement ? FS_ICON_EXIT : FS_ICON_ENTER; b.classList.toggle("on", !!document.fullscreenElement); }
-  document.body.classList.toggle("fs", !!document.fullscreenElement); // 全屏时遮罩去淡入（安卓真机闪帧规避）
 });
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
@@ -1633,20 +1630,11 @@ document.addEventListener("click", e => {
    主循环
    ===================================================================== */
 let lastTs = 0;
-/* 诊断参数（真机排查闪烁用）：?fx=0 隐藏房间背景 / ?loop=0 画布只画一帧 / ?fade=0 关掉弹窗过渡 */
-const DBG = (() => {
-  const q = new URLSearchParams(location.search);
-  return { fx: q.get("fx") === "0", loop: q.get("loop") === "0", fade: q.get("fade") === "0", opaque: q.get("opaque") === "1", drawn: false };
-})();
 function frame(ts) {
   const dt = clamp((ts - lastTs) / 1000 || 0.016, 0.001, 0.05); lastTs = ts;
   G.t = ts / 1000;
   stepPhysics(dt);
-  /* 弹窗打开时画布完全停绘：弹窗背后没有逐帧更新的图层，
-     真机合成器升/降级弹窗图层时就不会和 canvas 抢栅格化（安卓闪帧主因）。
-     rAF 与 G.t 照常推进，关闭弹窗后恢复无时间跳变。 */
-  if (DBG.loop) { if (!DBG.drawn) { draw(); DBG.drawn = true; } }
-  else if (!document.body.classList.contains("modal-open")) draw();
+  draw();
   requestAnimationFrame(frame);
 }
 function draw() {
@@ -1674,9 +1662,6 @@ function draw() {
 function syncLangBtn() { const el = $("#langCode"); if (el) el.textContent = I18N.LABEL[I18N.lang]; }
 function boot() {
   loadSave();
-  if (DBG.fx) document.body.classList.add("no-fx");
-  if (DBG.fade) document.body.classList.add("no-fade");
-  if (DBG.opaque) document.body.classList.add("scrim-opaque");
   I18N.applyStatic(); syncLangBtn();
   I18N.onChange(() => {
     I18N.applyStatic(); syncLangBtn(); syncHUD();
