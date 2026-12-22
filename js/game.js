@@ -1591,6 +1591,7 @@ const FS_ICON_EXIT = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none
 document.addEventListener("fullscreenchange", () => {
   const b = $("#btnFull");
   if (b) { b.innerHTML = document.fullscreenElement ? FS_ICON_EXIT : FS_ICON_ENTER; b.classList.toggle("on", !!document.fullscreenElement); }
+  document.body.classList.toggle("fs", !!document.fullscreenElement); // 全屏时遮罩去淡入（安卓真机闪帧规避）
 });
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");

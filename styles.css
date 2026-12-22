@@ -136,6 +136,9 @@ body.no-fade #modal,body.no-fade #modalCard{transition:none!important}
   background:rgba(60,35,22,.42); opacity:0; visibility:hidden; pointer-events:none;
   transition:opacity .22s, visibility 0s linear .22s}
 #modal.show{opacity:1; visibility:visible; pointer-events:auto; transition:opacity .22s}
+/* 全屏在安卓真机走另一条合成 surface 路径，全屏半透明遮罩的淡入会闪帧——
+   全屏时遮罩改即时开/关，只保留卡片自身的滑动/缩放入场 */
+body.fs #modal{transition:none}
 /* 全屏 backdrop-filter 在移动端会与逐帧重绘的 canvas 抢合成，开关弹窗时闪一下；
    只在有精确指针（鼠标）的设备上启用模糊，移动端保留纯色暗罩即可 */
 @media (hover:hover) and (pointer:fine){
