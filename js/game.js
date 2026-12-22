@@ -190,7 +190,7 @@ const G = {
   bw: 7, bh: 7, board: [], placed: [], queue: [],
   score: 0, combo: 0, maxCombo: 0, moves: 0, harmony: 1, bestHarmony: 1,
   rng: Math.random, seedBase: 1,
-  drag: null, hoverQueue: -1, selected: null,
+  drag: null, hoverQueue: -1, touchQueue: -1, selected: null,
   fx: [], floaters: [], bubbles: new Map(), shake: 0, flash: 0,
   over: false, started: false, dirty: true,
   undos: 3, history: [],
@@ -391,6 +391,7 @@ function placePiece(piece, slotIdx, gx, gy) {
   G.placed.push(piece);
   for (const c of piece.cells) G.board[(gy + c[1]) * G.bw + gx + c[0]] = piece;
   G.queue.splice(slotIdx, 1); fillQueue();
+  G.touchQueue = -1; // 队列索引已整体左移，选中标记作废
   G.selected = piece.uid; G.moves++;
   G.seen.add(piece.sp.id);
 
@@ -499,7 +500,7 @@ function startLevel(lv, opts = {}) {
   G.placed = []; G.queue = []; G.history = []; G.undos = 3;
   G.score = 0; G.combo = 0; G.maxCombo = 0; G.moves = 0;
   G.harmony = 1; G.bestHarmony = 1; G.over = false; G.started = true;
-  G.fx = []; G.floaters = []; G.bubbles.clear(); G.selected = null; G.drag = null;
+  G.fx = []; G.floaters = []; G.bubbles.clear(); G.selected = null; G.drag = null; G.touchQueue = -1;
   G.seedBase = opts.seed != null ? opts.seed : Math.floor(Math.random() * 1e9);
   G.rng = mulberry32(G.seedBase);
   G.modeName = lv.endless ? (opts.daily ? T("modeDaily") : T("modeEndless")) : T("modeLevel", lv.id);
@@ -814,7 +815,7 @@ function drawQueue() {
   L.slots.forEach((s, i) => {
     const p = G.queue[i]; if (!p) return;
     const isDrag = G.drag && G.drag.slot === i;
-    const hot = G.hoverQueue === i && !G.drag;
+    const hot = (G.hoverQueue === i || G.touchQueue === i) && !G.drag;
     ctx.save();
     rrect(s.x, s.y, s.w, s.h, 18);
     ctx.fillStyle = hot ? "rgba(255,255,255,.26)" : "rgba(255,255,255,.14)";
@@ -1015,6 +1016,7 @@ function typeChip(t) { const M = TYPE_META[t]; return `<span class="chip type" s
 function inspectTarget() {
   if (G.drag) return { p: G.drag.piece, src: "queue" };
   if (G.hoverQueue >= 0 && G.queue[G.hoverQueue]) return { p: G.queue[G.hoverQueue], src: "queue" };
+  if (G.touchQueue >= 0 && G.queue[G.touchQueue]) return { p: G.queue[G.touchQueue], src: "queue" };
   const sel = G.placed.find(p => p.uid === G.selected);
   if (sel) return { p: sel, src: "board" };
   return null;
@@ -1468,9 +1470,11 @@ function rotatePiece(p, dir) {
   if (G.drag) updateDragTarget();
 }
 function rotateActive(dir) {
-  /* 触屏按钮入口：优先转手里拖着的，其次转悬停的，再退回到第一只待放的 */
+  /* 按钮入口：优先转手里拖着的，其次转悬停的（鼠标），再退回到触屏最后点按选中的，
+     最后才回到第一只待放的——这样移动端第 2、3 只也能被翻转/旋转按钮作用 */
   if (G.drag) { rotatePiece(G.drag.piece, dir); return; }
   let i = G.hoverQueue;
+  if (i < 0 || !G.queue[i]) i = G.touchQueue;
   if (i < 0 || !G.queue[i]) i = G.queue.findIndex(q => q);
   if (i >= 0 && G.queue[i]) rotatePiece(G.queue[i], dir);
 }
@@ -1500,6 +1504,7 @@ cv.addEventListener("pointerdown", e => {
   const si = slotAt(x, y);
   if (si >= 0 && G.queue[si]) {
     const p = G.queue[si];
+    G.touchQueue = si; // 记住最后触碰的槽位：翻转/旋转按钮的作用目标（触屏无 hover）
     const touch = e.pointerType !== "mouse";
     G.drag = { piece: p, slot: si, px: x, py: y, gx: null, gy: null, res: { ok: false },
       lift: touch ? Math.max(44, L.cell * 0.85) : 14,

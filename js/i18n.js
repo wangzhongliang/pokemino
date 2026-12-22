@@ -75,7 +75,7 @@ const I18N = (() => {
       introList3: "🔗 %s+ friendly pieces connected → big Type Resonance bonus",
       introMutDesk: "Drag the Pokémon above to start. R rotates, F flips, U undoes.",
       introLeadTouch: "Drag <b>squishy Pokémon</b> onto the mat — friendly neighbors score, rivals cost.",
-      introMutTouch: "Tap a piece in the queue to rotate it, or use the buttons below to flip.",
+      introMutTouch: "Tap a piece in the queue to select &amp; rotate it — the rotate / flip buttons act on the highlighted piece.",
       btnStart: "Start placing →", btnFullRules: "Full rules"
     },
     /* ---------------- 简体中文 ---------------- */
@@ -141,7 +141,7 @@ const I18N = (() => {
       introList3: "🔗 %s 只以上合拍连成片 → 属性共鸣大连奖",
       introMutDesk: "拖动上方的宝可梦开始。按 R 旋转，F 翻转，U 撤销。",
       introLeadTouch: "把<b>软乎乎的宝可梦</b>拖进地垫，放在<b>合拍的邻居</b>旁边加分，相克扣分。",
-      introMutTouch: "点按待放的宝可梦可以旋转，也可以用底部按钮翻转。",
+      introMutTouch: "点按待放的宝可梦即可选中并旋转；底部的旋转/翻转按钮对高亮选中的那只生效。",
       btnStart: "开始摆放 →", btnFullRules: "看完整规则"
     },
     /* ---------------- 日本語 ---------------- */
@@ -207,7 +207,7 @@ const I18N = (() => {
       introList3: "🔗 %s匹以上の相性◎が連続 → タイプ共鳴で大量ボーナス",
       introMutDesk: "上のポケモンをドラッグしてスタート。R 回転、F 反転、U 戻す。",
       introLeadTouch: "<b>ぷにぷにのポケモン</b>をマットへドラッグ——相性◎の隣接で加点、相性×で減点。",
-      introMutTouch: "キューのポケモンをタップで回転、下のボタンで反転できます。",
+      introMutTouch: "キューのポケモンをタップで選択＆回転。下の回転・反転ボタンはハイライトされた子に効きます。",
       btnStart: "置いてみる →", btnFullRules: "詳しいルール"
     }
   };
