@@ -132,6 +132,8 @@ body.modal-open .sunbeam,body.modal-open .dust{animation-play-state:paused}
 /* 真机排查用诊断开关（URL 参数 ?fx=0 / ?fade=0 触发） */
 body.no-fx .room{display:none}
 body.no-fade #modal,body.no-fade #modalCard{transition:none!important}
+/* 不透明遮罩：若它不闪，说明半透明全屏层的混合合成是元凶 */
+body.scrim-opaque #modal{background:#3a2417}
 #modal{position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:18px;
   background:rgba(60,35,22,.42); opacity:0; visibility:hidden; pointer-events:none;
   transition:opacity .22s, visibility 0s linear .22s}

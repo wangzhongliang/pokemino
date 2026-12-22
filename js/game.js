@@ -1629,7 +1629,7 @@ let lastTs = 0;
 /* 诊断参数（真机排查闪烁用）：?fx=0 隐藏房间背景 / ?loop=0 画布只画一帧 / ?fade=0 关掉弹窗过渡 */
 const DBG = (() => {
   const q = new URLSearchParams(location.search);
-  return { fx: q.get("fx") === "0", loop: q.get("loop") === "0", fade: q.get("fade") === "0", drawn: false };
+  return { fx: q.get("fx") === "0", loop: q.get("loop") === "0", fade: q.get("fade") === "0", opaque: q.get("opaque") === "1", drawn: false };
 })();
 function frame(ts) {
   const dt = clamp((ts - lastTs) / 1000 || 0.016, 0.001, 0.05); lastTs = ts;
@@ -1669,6 +1669,7 @@ function boot() {
   loadSave();
   if (DBG.fx) document.body.classList.add("no-fx");
   if (DBG.fade) document.body.classList.add("no-fade");
+  if (DBG.opaque) document.body.classList.add("scrim-opaque");
   I18N.applyStatic(); syncLangBtn();
   I18N.onChange(() => {
     I18N.applyStatic(); syncLangBtn(); syncHUD();
