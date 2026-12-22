@@ -150,9 +150,10 @@ body.fs #modal{transition:none}
   border-radius:22px; box-shadow:0 30px 70px rgba(50,25,10,.45); transform:translateY(14px) scale(.985); transition:transform .26s cubic-bezier(.2,.9,.2,1)}
 #modal.show #modalCard{transform:none}
 #modalCard>header{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px;
-  border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(255,253,248,.94); backdrop-filter:blur(6px); border-radius:22px 22px 0 0; z-index:2}
+  border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(255,253,248,.94);
+  border-radius:22px 22px 0 0; z-index:2}
 #mTitle{margin:0; font-size:18px}
-#mBody{padding:16px}
+#mBody{padding:16px; contain:layout paint}
 .help .lead{font-size:15px; line-height:1.7} .mut{color:var(--ink2); font-size:12px}
 .rule{padding-left:20px; line-height:1.9; font-size:13.5px}
 .typegrid{display:flex; flex-direction:column; gap:5px; margin:8px 0 4px}

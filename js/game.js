@@ -1087,13 +1087,20 @@ function syncHUD() {
 }
 
 /* ---------- 弹窗 ---------- */
+let modalShowSeq = 0;
 function openModal(title, body) {
   const m = $("#modal"); if (!m) return;
   setTxt("#mTitle", title); html("#mBody", body);
-  m.classList.add("show");
+  const seq = ++modalShowSeq;
+  /* 内容先完成布局与首帧栅格化、隔一帧再入场：卡片 transform 动画若和
+     #mBody 大内容栅格化抢跑，真机全屏合成路径上内容区会闪帧 */
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (seq === modalShowSeq) m.classList.add("show");
+  }));
   document.body.classList.add("modal-open"); // 暂停背景动画，避免开/关弹窗时背景闪烁
 }
 function closeModal() {
+  modalShowSeq++; // 取消尚未执行的入场（防止 open→close 竞态下弹窗延迟出现）
   const m = $("#modal"); if (m) m.classList.remove("show");
   document.body.classList.remove("modal-open");
   G.modalKind = null;
