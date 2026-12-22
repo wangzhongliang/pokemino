@@ -1091,8 +1091,13 @@ function openModal(title, body) {
   const m = $("#modal"); if (!m) return;
   setTxt("#mTitle", title); html("#mBody", body);
   m.classList.add("show");
+  document.body.classList.add("modal-open"); // 暂停背景动画，避免开/关弹窗时背景闪烁
 }
-function closeModal() { const m = $("#modal"); if (m) m.classList.remove("show"); G.modalKind = null; }
+function closeModal() {
+  const m = $("#modal"); if (m) m.classList.remove("show");
+  document.body.classList.remove("modal-open");
+  G.modalKind = null;
+}
 /* 语言切换后重绘当前弹窗 */
 function rerenderModal() {
   const k = G.modalKind;

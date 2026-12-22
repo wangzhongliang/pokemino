@@ -7,7 +7,7 @@
 *{box-sizing:border-box}
 html,body{height:100%}
 body{
-  margin:0; color:var(--ink); overflow:hidden;
+  margin:0; color:var(--ink); overflow:hidden; background:#e9b079; /* 与 .room 底色一致：弹窗图层切换出现间隙帧时不透白 */
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
   display:flex; flex-direction:column;
   -webkit-font-smoothing:antialiased; user-select:none;
@@ -33,14 +33,15 @@ img{image-rendering:auto}
 .sunbeam.a{left:6vmax}
 .sunbeam.b{left:40vmax; opacity:.28; width:22vmax; animation-duration:31s}
 @keyframes sun{from{transform:rotate(14deg) translateX(-14px)}to{transform:rotate(19deg) translateX(24px)}}
-.dust{position:absolute; inset:0; opacity:.55; background-image:
+.dust{position:absolute; inset:-260px 0; opacity:.55; background-image:
   radial-gradient(circle,rgba(255,255,255,.9) 0 1.5px,transparent 2px),
   radial-gradient(circle,rgba(255,255,255,.7) 0 1px,transparent 1.5px),
   radial-gradient(circle,rgba(255,250,225,.8) 0 1.2px,transparent 1.8px);
   background-size:340px 300px,220px 180px,480px 420px;
   background-position:10px 20px,90px 140px,30px 260px;
-  animation:dust 40s linear infinite}
-@keyframes dust{to{background-position:120px -180px,-140px 60px,180px -320px}}
+  will-change:transform; animation:dust 40s linear infinite}
+/* 位移交给 transform（GPU 合成），不再用 background-position（主线程每帧整屏重绘） */
+@keyframes dust{to{transform:translate3d(0,-260px,0)}}
 .prop{position:absolute; filter:blur(.4px); opacity:.85}
 .shelf{right:-40px; top:12%; width:260px; height:26px; border-radius:6px;
   background:linear-gradient(180deg,#c98c58,#9c663c); box-shadow:0 12px 22px rgba(70,35,15,.35)}
@@ -124,6 +125,8 @@ main{flex:1; display:flex; min-height:0}
 .tips ul{margin:0; padding:0 0 0 16px; font-size:12px; line-height:2; color:var(--ink2)}
 
 /* ---------- 弹窗 ---------- */
+/* 弹窗打开时冻结背景动画，消除开/关瞬间的重绘闪烁并省电 */
+body.modal-open .sunbeam,body.modal-open .dust{animation-play-state:paused}
 #modal{position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:18px;
   background:rgba(60,35,22,.42); opacity:0; visibility:hidden; pointer-events:none;
   transition:opacity .22s, visibility 0s linear .22s}
