@@ -1211,16 +1211,7 @@ function showResult(stars, prevBest) {
 let _shareUrl = null;
 function shareFile() {
   const vert = (G._shareOrient === "vert");
-  return new File([G._shareCards[G._shareOrient]], "pokemino" + (vert ? "_vertical" : "") + ".png", { type: "image/png" });
-}
-function setShareOrient(o) {
-  if (!G._shareCards || !G._shareCards[o]) return;
-  G._shareOrient = o;
-  if (_shareUrl) URL.revokeObjectURL(_shareUrl);
-  _shareUrl = URL.createObjectURL(G._shareCards[o]);
-  G._shareBlob = G._shareCards[o];
-  const im = document.getElementById("shareImg"); if (im) im.src = _shareUrl;
-  document.querySelectorAll("[data-act=shareOrient]").forEach(b => b.classList.toggle("on", b.dataset.o === o));
+  return new File([G._shareBlob], "pokemino" + (vert ? "_vertical" : "") + ".png", { type: "image/png" });
 }
 function shareStars(stars) { return stars > 0 ? "★".repeat(stars) + "☆".repeat(Math.max(0, 3 - stars)) : ""; }
 function shareMode() { try { return levelName(G.level); } catch (e) { return G.modeName || "Pokémino"; } }
@@ -1383,26 +1374,20 @@ async function openSharePreview() {
   const last = G.lastResult || { stars: 0, prevBest: 0, rec: false };
   const ids = collectShareToys();
   const imgs = await Promise.all(ids.map(id => loadImg("assets/blocks/" + id + "_" + BY_ID[id].en + ".webp")));
-  const [land, vert] = await Promise.all([
-    drawShareCard(ids, imgs, last.stars, last.rec, false),
-    drawShareCard(ids, imgs, last.stars, last.rec, true),
-  ]);
-  const blobs = await Promise.all([land, vert].map(cv => new Promise(r => cv.toBlob(r, "image/png"))));
-  if (!blobs[0] || !blobs[1]) return;
-  G._shareCards = { land: blobs[0], vert: blobs[1] };
-  const coarse = window.matchMedia && window.matchMedia("(hover:none) and (pointer:coarse)").matches;
-  G._shareOrient = (coarse || window.innerWidth < window.innerHeight) ? "vert" : "land";
-  setShareOrient(G._shareOrient);
+  /* 方向完全由当前屏幕宽高比决定：竖屏 → 竖版 3:4，横屏 → 横版 OG 卡 */
+  const portrait = window.innerHeight > window.innerWidth;
+  const canvas = await drawShareCard(ids, imgs, last.stars, last.rec, portrait);
+  const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+  if (!blob) return;
+  if (_shareUrl) URL.revokeObjectURL(_shareUrl);
+  _shareUrl = URL.createObjectURL(blob);
+  G._shareBlob = blob;
+  G._shareOrient = portrait ? "vert" : "land";
   let canSys = false;
   try { canSys = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [shareFile()] })); } catch (e) {}
-  const o = G._shareOrient;
   openModal(T("shareTitle"), `
     <div class="shareprev">
-      <div class="segbtns">
-        <button class="btn tiny ${o === "land" ? "on" : ""}" data-act="shareOrient" data-o="land">${T("orientLand")}</button>
-        <button class="btn tiny ${o === "vert" ? "on" : ""}" data-act="shareOrient" data-o="vert">${T("orientVert")}</button>
-      </div>
-      <img id="shareImg" src="${_shareUrl}" alt="Pokémino result card" />
+      <img src="${_shareUrl}" alt="Pokémino result card" />
       <div class="rowbtns">
         ${canSys ? `<button class="btn primary" data-act="shareGo">${T("btnShareSys")}</button>` : ""}
         <button class="btn" data-act="shareSave">${T("btnShareSave")}</button>
@@ -1598,7 +1583,6 @@ document.addEventListener("click", e => {
   else if (act === "share") openSharePreview();
   else if (act === "shareGo") { try { navigator.share({ files: [shareFile()], text: shareTextStr((G.lastResult || {}).stars || 0) }).catch(() => {}); } catch (e) {} }
   else if (act === "shareSave") { const a = document.createElement("a"); a.href = _shareUrl; a.download = "pokemino_" + G.score + (G._shareOrient === "vert" ? "_vertical" : "") + ".png"; document.body.appendChild(a); a.click(); a.remove(); toast(T("toastSaved")); }
-  else if (act === "shareOrient") setShareOrient(el.dataset.o);
   else if (act === "shareCopy") { const txt = shareTextStr((G.lastResult || {}).stars || 0); if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(() => toast(T("toastCopied")), () => {}); } else { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); toast(T("toastCopied")); } catch (e) {} ta.remove(); } }
   else if (act === "shareBack") showResult((G.lastResult || {}).stars || 0, (G.lastResult || {}).prevBest || 0);
 });
