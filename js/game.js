@@ -273,6 +273,46 @@ function harmonyRatio() {
   return good / G.placed.length;
 }
 
+/* ---------------- 拖拽算分预览 ----------------
+   把待放棋子临时「放进」棋盘算一遍分，再把现场完整还原——
+   复用 evaluateAll / harmonyChain，保证预测值与松手后的真实得分逐项一致
+   （基础分、场地、合拍/相克差分、治疗、共鸣链、连击倍率、和平公约归零）。 */
+function previewGain(piece, gx, gy) {
+  const savedPlaced = G.placed.map(p => ({ p, raw: p.raw, mood: p.mood, notes: p.notes, clashes: p.clashes, nbs: p.nbs, prev: p._prevMood }));
+  const savedPiece = { raw: piece.raw, mood: piece.mood, notes: piece.notes, clashes: piece.clashes, nbs: piece.nbs, gx: piece.gx, gy: piece.gy };
+  piece.gx = gx; piece.gy = gy;
+  G.placed.push(piece);
+  for (const c of piece.cells) G.board[(gy + c[1]) * G.bw + gx + c[0]] = piece;
+  const before = new Map();
+  for (const p of G.placed) if (p !== piece) before.set(p.uid, p.raw || 0);
+  evaluateAll();
+  let gained = 8 * piece.cells.length + (bulkOf(piece.sp) === "xl" ? 14 : 0) + piece.raw;
+  for (const p of G.placed) if (p !== piece) gained += (p.raw || 0) - (before.get(p.uid) || 0);
+  gained = Math.max(1, gained);
+  let healedN = 0;
+  for (const s of savedPlaced) if (s.p.mood <= 1 && (s.prev || 0) > s.p.mood) healedN++;
+  gained += 30 * healedN;
+  const chainN = harmonyChain(piece).size;
+  if (chainN >= SC.chainMin) gained += SC.chainEach * chainN;
+  const furious = G.placed.some(p => p.mood >= 2);
+  const mult = furious ? 1 : 1 + Math.min(G.combo + 1, 8) * 0.25;
+  let pactZero = false;
+  if (G.level.mod === "harmonyPact") {
+    const good = G.placed.filter(p => p.mood <= 1).length;
+    if (good / G.placed.length < 0.5) { pactZero = true; gained = 0; }
+  } else {
+    gained = Math.round(gained * mult);
+  }
+  /* ---- 还原现场：棋盘、队列、所有棋子的算分痕迹 ---- */
+  G.placed.pop();
+  for (const c of piece.cells) G.board[(gy + c[1]) * G.bw + gx + c[0]] = null;
+  for (const s of savedPlaced) { s.p.raw = s.raw; s.p.mood = s.mood; s.p.notes = s.notes; s.p.clashes = s.clashes; s.p.nbs = s.nbs; s.p._prevMood = s.prev; }
+  piece.raw = savedPiece.raw; piece.mood = savedPiece.mood; piece.notes = savedPiece.notes;
+  piece.clashes = savedPiece.clashes; piece.nbs = savedPiece.nbs;
+  piece.gx = savedPiece.gx; piece.gy = savedPiece.gy;
+  return { gained, chainN, mult, pactZero };
+}
+
 /* 能否放：空格 + 必须与已有宝可梦相邻 */
 function canPlace(piece, gx, gy) {
   const set = new Set(piece.cells.map(c => c[0] + "," + c[1]));
@@ -850,6 +890,24 @@ function drawDrag() {
         ctx.restore();
       }
     }
+    // 总分预览：这一手能拿多少分（基础+场地+邻居差分+治疗+共鸣+倍率全含）
+    if (ok && d.preview) {
+      const pv = d.preview;
+      const label = (pv.pactZero ? "×0" : "+" + fmt(pv.gained)) + (pv.chainN >= SC.chainMin ? "  🔗" + pv.chainN : "");
+      ctx.save();
+      ctx.font = cjk(15, 900);
+      const w = ctx.measureText(label).width + 20;
+      const bx = clamp(L.matX + (d.gx + bb.w / 2) * cell - w / 2, 6, L.w - w - 6);
+      const by = clamp(L.matY + d.gy * cell - 30, L.queueH + 4, L.h - 30);
+      rrect(bx, by, w, 26, 13);
+      ctx.fillStyle = "rgba(28,26,34,.85)"; ctx.fill();
+      ctx.strokeStyle = pv.pactZero ? "rgba(200,200,210,.6)" : "rgba(255,225,130,.9)";
+      ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = pv.pactZero ? "#c9c9d4" : "#ffe98a";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(label, bx + w / 2, by + 13.5);
+      ctx.restore();
+    }
     if (!ok && d.res.reason) {
       ctx.font = cjk(13, 700); const w = ctx.measureText(d.res.reason).width + 18;
       const bx = clamp(d.px - w / 2, 6, L.w - w - 6), by = freeY - 26;
@@ -1203,9 +1261,10 @@ function updateDragTarget() {
   const fx = px - bb.w * cell / 2, fy = py - bb.h * cell / 2;
   const inside = px > L.matX - cell * 0.45 && px < L.matX + L.matW + cell * 0.45 &&
     py > L.matY - cell * 0.45 && py < L.matY + L.matH + cell * 0.45;
-  if (!inside) { d.gx = null; d.gy = null; d.res = { ok: false, reason: "" }; return; }
+  if (!inside) { d.gx = null; d.gy = null; d.res = { ok: false, reason: "" }; d.preview = null; return; }
   d.gx = Math.round((fx - L.matX) / cell); d.gy = Math.round((fy - L.matY) / cell);
   d.res = canPlace(d.piece, d.gx, d.gy);
+  d.preview = d.res.ok ? previewGain(d.piece, d.gx, d.gy) : null;
 }
 
 cv.addEventListener("contextmenu", e => e.preventDefault());
