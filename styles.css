@@ -16,7 +16,8 @@ kbd{font:inherit; font-size:11px; background:#fff; border:1px solid var(--line);
 img{image-rendering:auto}
 
 /* ---------- 房间 ---------- */
-.room{position:fixed; inset:0; z-index:-1; overflow:hidden; background:#e9b079}
+.room{position:fixed; inset:0; z-index:-1; overflow:hidden; background:#e9b079;
+  transform:translateZ(0)} /* 独立合成层：弹窗图层变化时房间不重栅格化（安卓真机闪帧根因） */
 .floor{position:absolute; inset:-10%;
   background:
     repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 2px, transparent 2px 84px),
@@ -27,9 +28,9 @@ img{image-rendering:auto}
   background:radial-gradient(120% 90% at 30% 15%, rgba(255,246,214,.55), transparent 55%),
              radial-gradient(120% 120% at 75% 95%, rgba(90,45,20,.30), transparent 60%);
 }
-.sunbeam{position:absolute; width:38vmax; height:150vmax; top:-40vmax; filter:blur(28px); opacity:.5;
+.sunbeam{position:absolute; width:38vmax; height:150vmax; top:-40vmax; opacity:.5;
   background:linear-gradient(90deg, rgba(255,244,205,.85), rgba(255,244,205,0));
-  transform:rotate(16deg); animation:sun 22s ease-in-out infinite alternate}
+  transform:rotate(16deg); animation:sun 22s ease-in-out infinite alternate; will-change:transform}
 .sunbeam.a{left:6vmax}
 .sunbeam.b{left:40vmax; opacity:.28; width:22vmax; animation-duration:31s}
 @keyframes sun{from{transform:rotate(14deg) translateX(-14px)}to{transform:rotate(19deg) translateX(24px)}}
@@ -42,7 +43,7 @@ img{image-rendering:auto}
   will-change:transform; animation:dust 40s linear infinite}
 /* 位移交给 transform（GPU 合成），不再用 background-position（主线程每帧整屏重绘） */
 @keyframes dust{to{transform:translate3d(0,-260px,0)}}
-.prop{position:absolute; filter:blur(.4px); opacity:.85}
+.prop{position:absolute; opacity:.85}
 .shelf{right:-40px; top:12%; width:260px; height:26px; border-radius:6px;
   background:linear-gradient(180deg,#c98c58,#9c663c); box-shadow:0 12px 22px rgba(70,35,15,.35)}
 .plant{left:-30px; bottom:-20px; width:220px; height:220px; border-radius:50%;
@@ -86,7 +87,8 @@ img{image-rendering:auto}
 /* ---------- 主体 ---------- */
 main{flex:1; display:flex; min-height:0}
 #stage{flex:1; position:relative; min-width:0}
-#scene{display:block; width:100%; height:100%; touch-action:none}
+#scene{display:block; width:100%; height:100%; touch-action:none;
+  transform:translateZ(0); backface-visibility:hidden}
 .side{width:312px; flex:0 0 312px; padding:12px; overflow:auto; display:flex; flex-direction:column; gap:10px;
   background:linear-gradient(180deg,rgba(255,250,242,.55),rgba(255,244,230,.35)); border-left:1px solid rgba(140,100,70,.12)}
 .card{background:var(--card); border-radius:var(--r); padding:12px 14px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,.7)}
