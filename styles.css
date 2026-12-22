@@ -7,7 +7,7 @@
 *{box-sizing:border-box}
 html,body{height:100%}
 body{
-  margin:0; color:var(--ink); overflow:hidden;
+  margin:0; color:var(--ink); overflow:hidden; background:#e9b079; /* 与 .room 底色一致：弹窗图层切换出现间隙帧时不透白 */
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
   display:flex; flex-direction:column;
   -webkit-font-smoothing:antialiased; user-select:none;
@@ -16,7 +16,8 @@ kbd{font:inherit; font-size:11px; background:#fff; border:1px solid var(--line);
 img{image-rendering:auto}
 
 /* ---------- 房间 ---------- */
-.room{position:fixed; inset:0; z-index:-1; overflow:hidden; background:#e9b079}
+.room{position:fixed; inset:0; z-index:-1; overflow:hidden; background:#e9b079;
+  transform:translateZ(0)} /* 独立合成层：弹窗图层变化时房间不重栅格化（安卓真机闪帧根因） */
 .floor{position:absolute; inset:-10%;
   background:
     repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 2px, transparent 2px 84px),
@@ -27,21 +28,22 @@ img{image-rendering:auto}
   background:radial-gradient(120% 90% at 30% 15%, rgba(255,246,214,.55), transparent 55%),
              radial-gradient(120% 120% at 75% 95%, rgba(90,45,20,.30), transparent 60%);
 }
-.sunbeam{position:absolute; width:38vmax; height:150vmax; top:-40vmax; filter:blur(28px); opacity:.5;
+.sunbeam{position:absolute; width:38vmax; height:150vmax; top:-40vmax; opacity:.5;
   background:linear-gradient(90deg, rgba(255,244,205,.85), rgba(255,244,205,0));
-  transform:rotate(16deg); animation:sun 22s ease-in-out infinite alternate}
+  transform:rotate(16deg); animation:sun 22s ease-in-out infinite alternate; will-change:transform}
 .sunbeam.a{left:6vmax}
 .sunbeam.b{left:40vmax; opacity:.28; width:22vmax; animation-duration:31s}
 @keyframes sun{from{transform:rotate(14deg) translateX(-14px)}to{transform:rotate(19deg) translateX(24px)}}
-.dust{position:absolute; inset:0; opacity:.55; background-image:
+.dust{position:absolute; inset:-260px 0; opacity:.55; background-image:
   radial-gradient(circle,rgba(255,255,255,.9) 0 1.5px,transparent 2px),
   radial-gradient(circle,rgba(255,255,255,.7) 0 1px,transparent 1.5px),
   radial-gradient(circle,rgba(255,250,225,.8) 0 1.2px,transparent 1.8px);
   background-size:340px 300px,220px 180px,480px 420px;
   background-position:10px 20px,90px 140px,30px 260px;
-  animation:dust 40s linear infinite}
-@keyframes dust{to{background-position:120px -180px,-140px 60px,180px -320px}}
-.prop{position:absolute; filter:blur(.4px); opacity:.85}
+  will-change:transform; animation:dust 40s linear infinite}
+/* 位移交给 transform（GPU 合成），不再用 background-position（主线程每帧整屏重绘） */
+@keyframes dust{to{transform:translate3d(0,-260px,0)}}
+.prop{position:absolute; opacity:.85}
 .shelf{right:-40px; top:12%; width:260px; height:26px; border-radius:6px;
   background:linear-gradient(180deg,#c98c58,#9c663c); box-shadow:0 12px 22px rgba(70,35,15,.35)}
 .plant{left:-30px; bottom:-20px; width:220px; height:220px; border-radius:50%;
@@ -85,7 +87,8 @@ img{image-rendering:auto}
 /* ---------- 主体 ---------- */
 main{flex:1; display:flex; min-height:0}
 #stage{flex:1; position:relative; min-width:0}
-#scene{display:block; width:100%; height:100%; touch-action:none}
+#scene{display:block; width:100%; height:100%; touch-action:none;
+  transform:translateZ(0); backface-visibility:hidden}
 .side{width:312px; flex:0 0 312px; padding:12px; overflow:auto; display:flex; flex-direction:column; gap:10px;
   background:linear-gradient(180deg,rgba(255,250,242,.55),rgba(255,244,230,.35)); border-left:1px solid rgba(140,100,70,.12)}
 .card{background:var(--card); border-radius:var(--r); padding:12px 14px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,.7)}
@@ -124,14 +127,26 @@ main{flex:1; display:flex; min-height:0}
 .tips ul{margin:0; padding:0 0 0 16px; font-size:12px; line-height:2; color:var(--ink2)}
 
 /* ---------- 弹窗 ---------- */
+/* 弹窗打开时冻结背景动画，消除开/关瞬间的重绘闪烁并省电 */
+body.modal-open .sunbeam,body.modal-open .dust{animation-play-state:paused}
 #modal{position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:18px;
-  background:rgba(60,35,22,.42); backdrop-filter:blur(6px); opacity:0; pointer-events:none; transition:opacity .22s}
-#modal.show{opacity:1; pointer-events:auto}
+  background:rgba(60,35,22,.42); opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .22s, visibility 0s linear .22s}
+#modal.show{opacity:1; visibility:visible; pointer-events:auto; transition:opacity .22s}
+/* 全屏在安卓真机走另一条合成 surface 路径，全屏半透明遮罩的淡入会闪帧——
+   全屏时遮罩改即时开/关，只保留卡片自身的滑动/缩放入场 */
+body.fs #modal{transition:none}
+/* 全屏 backdrop-filter 在移动端会与逐帧重绘的 canvas 抢合成，开关弹窗时闪一下；
+   只在有精确指针（鼠标）的设备上启用模糊，移动端保留纯色暗罩即可 */
+@media (hover:hover) and (pointer:fine){
+  #modal{backdrop-filter:blur(6px)}
+}
 #modalCard{width:min(860px,96vw); max-height:88vh; overflow:auto; background:linear-gradient(180deg,#fffdf8,#fff5e9);
   border-radius:22px; box-shadow:0 30px 70px rgba(50,25,10,.45); transform:translateY(14px) scale(.985); transition:transform .26s cubic-bezier(.2,.9,.2,1)}
 #modal.show #modalCard{transform:none}
 #modalCard>header{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px;
-  border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(255,253,248,.94); border-radius:22px 22px 0 0; z-index:2}
+  border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(255,253,248,.94);
+  border-radius:22px 22px 0 0; z-index:2}
 #mTitle{margin:0; font-size:18px}
 #mBody{padding:16px; contain:layout paint}
 .help .lead{font-size:15px; line-height:1.7} .mut{color:var(--ink2); font-size:12px}
