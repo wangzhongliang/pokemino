@@ -131,6 +131,30 @@ const Blocks = {
   }
 };
 
+/* 预热预载：积木皮肤是按需加载，线上（github.io 较慢）首次出现的宝可梦会先显示
+   数秒纯色占位才跳出形状。开局后在后台以低并发把全部静态皮肤（51 张共约 1.6MB）
+   预载掉，当前队列优先；加载完后首次出现基本即时有形状。
+   动画 sprite sheet（单张 300-575KB）不预载——动画加载期间有静态图兜底，观感无差。 */
+function warmBlocks() {
+  const order = [];
+  for (const p of G.queue) if (p && p.sp) order.push(p.sp.id);
+  for (const id in BLOCK_ART) { const n = +id; if (!order.includes(n)) order.push(n); }
+  let i = 0, active = 0;
+  const pump = () => {
+    while (i < order.length && active < 3) {
+      const id = order[i++];
+      if (!Blocks.has(id)) continue;
+      const img = Blocks.get(id);
+      if (!img || img.complete) continue; // 已缓存/已失败的不占并发名额
+      active++;
+      const done = () => { active--; pump(); };
+      img.addEventListener("load", done, { once: true });
+      img.addEventListener("error", done, { once: true });
+    }
+  };
+  pump();
+}
+
 /* ---------------- 积木动画 sprite sheet（第二档：图生视频 → sprite sheet） ----------------
    BLOCK_ANIM（data.js）配置谁有 idle 动画；帧画布 fw×fh 与形状格数成比例，
    drawBlockBody 用和静态图相同的 contain 逻辑画当前帧子矩形，占格不变。
@@ -1642,6 +1666,7 @@ function frame(ts) {
      rAF 与 G.t 照常推进，关闭弹窗后恢复无时间跳变。 */
   if (!document.body.classList.contains("modal-open")) draw();
   requestAnimationFrame(frame);
+  setTimeout(warmBlocks, 1200); // 避开开局资源争抢，随后静默预热全部积木皮肤
 }
 function draw() {
   ctx.clearRect(0, 0, L.w, L.h);
