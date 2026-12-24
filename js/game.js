@@ -578,7 +578,37 @@ function layout() {
   L.slots = [0, 1, 2].map(i => ({ x: Math.round(sx0 + i * (slotW + 12)), y: 10, w: Math.round(slotW), h: Math.round(slotH) }));
 }
 
+/* emoji 图标位图化：性能录制实测 fillText 彩色 emoji 每帧重栅格化占 CPU ~17%
+   （字号被 sin() 脉冲调制导致字形缓存永不命中）。改为 assets/emoji/ 下的透明
+   PNG 一次加载、每帧 drawImage；图片未就绪/加载失败时回落系统 emoji 字体。
+   alpha 语义与原实现一致（绝对值覆盖环境 globalAlpha）。 */
+const EMOJI_ART = {
+  "💚": "heart_green", "💗": "heart_pink", "⚡": "bolt", "💢": "anger", "😾": "angry_cat",
+  "⭐": "star", "💤": "zzz", "💫": "dizzy", "🎵": "music_note", "🪙": "coin",
+  "✨": "sparkles", "💥": "clash", "👇": "hand_down"
+};
+const _emojiImgs = new Map();
+function emojiImg(g) {
+  const name = EMOJI_ART[g]; if (!name) return null;
+  let im = _emojiImgs.get(g);
+  if (im === undefined) {
+    im = new Image();
+    im.onerror = () => { _emojiImgs.set(g, null); }; // 永久回落字体
+    im.src = "assets/emoji/" + name + ".png";
+    _emojiImgs.set(g, im);
+  }
+  return im && im.complete && im.naturalWidth ? im : null;
+}
 function emoji(txt, x, y, size, alpha) {
+  const im = emojiImg(txt);
+  if (im) {
+    const prev = ctx.globalAlpha;
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    const w = im.naturalWidth / im.naturalHeight * size;
+    ctx.drawImage(im, x - w / 2, y - size / 2, w, size);
+    ctx.globalAlpha = prev;
+    return;
+  }
   ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha;
   ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -682,6 +712,23 @@ function drawPieceBody(p, cell, ox, oy, opt = {}) {
     ctx.restore();
   }
 
+  /* 选中光环：放大一圈的白色剪影垫在本体下层，只露出外圈光边。
+     旧版把同尺寸白剪影盖在本体上方，脉冲透明度 0.30-0.58 会把选中的棋子整体罩白发灰。 */
+  if (G.selected === p.uid && !opt.ghost) {
+    const pulse = 0.5 + 0.5 * Math.sin(G.t * 4.5);
+    ctx.save();
+    ctx.globalAlpha = (opt.alpha == null ? 1 : opt.alpha) * (0.55 + 0.35 * pulse);
+    if (bimg) {
+      const sil = pieceSil(p, bimg, "#ffffff", 0.024);
+      drawBlockSil(p, sil, cx, cy, cell * 1.13, 0);
+    } else {
+      blobPath(ctx, p.cells, cell, r, ox, oy);
+      ctx.setLineDash([cell * 0.2, cell * 0.14]); ctx.lineWidth = 5;
+      ctx.lineDashOffset = -G.t * 30; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   if (bimg) {
     drawBlockBody(p, cell, ox, oy, W, H, bimg, r);
   } else {
@@ -726,20 +773,6 @@ function drawPieceBody(p, cell, ox, oy, opt = {}) {
       emoji(p.mood === 3 ? "💢" : "😾", bx, by + 1, cell * (p.cells.length === 1 ? 0.22 : 0.26));
     } else if (p.mood === 0 && Math.sin(G.t * 1.3 + p.phase) > 0.2) {
       emoji("✨", ox + W - cell * 0.1, oy + cell * 0.12, cell * 0.26, 0.9);
-    }
-    // 选中环
-    if (G.selected === p.uid) {
-      if (bimg) {
-        const sil = pieceSil(p, bimg, "#ffffff", 0.024);
-        const pulse = 0.5 + 0.5 * Math.sin(G.t * 4.5);
-        ctx.globalAlpha = (opt.alpha == null ? 1 : opt.alpha) * (0.30 + 0.28 * pulse);
-        drawBlockSil(p, sil, cx, cy, cell, 0);
-        ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
-      } else {
-        blobPath(ctx, p.cells, cell, r, ox, oy);
-        ctx.setLineDash([cell * 0.2, cell * 0.14]); ctx.lineWidth = 2.5;
-        ctx.lineDashOffset = -G.t * 30; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.stroke(); ctx.setLineDash([]);
-      }
     }
   }
   ctx.restore();
