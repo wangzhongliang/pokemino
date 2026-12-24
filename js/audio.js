@@ -69,7 +69,7 @@ const SFX = (() => {
     setMusic(v) {
       musicOn = !!v;
       if (musicOn) { ensure(); api.music(true); }
-      else if (ac) musicBus.gain.setTargetAtTime(0, ac.currentTime, 0.3);
+      else if (ac) api.music(false); // 停音量同时清掉 music setInterval，别让它一直造振荡器节点
     },
     get musicOn() { return musicOn; },
 

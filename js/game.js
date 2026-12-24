@@ -1666,7 +1666,6 @@ function frame(ts) {
      rAF 与 G.t 照常推进，关闭弹窗后恢复无时间跳变。 */
   if (!document.body.classList.contains("modal-open")) draw();
   requestAnimationFrame(frame);
-  setTimeout(warmBlocks, 1200); // 避开开局资源争抢，随后静默预热全部积木皮肤
 }
 function draw() {
   ctx.clearRect(0, 0, L.w, L.h);
@@ -1706,6 +1705,7 @@ function boot() {
   if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(cv.parentElement);
   window.addEventListener("resize", layout);
   requestAnimationFrame(frame);
+  setTimeout(warmBlocks, 1200); // 开局 1.2s 后静默预热全部积木皮肤（只跑一次，别放进主循环）
   if (!localStorage.getItem("pokemino.seenIntro")) showIntro();
   syncHUD();
 }
